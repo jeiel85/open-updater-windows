@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     private FtpDownloadService? _ftpService;
     private CancellationTokenSource? _downloadCts = new();
     private DispatcherTimer? _timer;
+    private string? _pendingSelfUpdatePath; // 자가 업데이트 예약 경로
 
     // 설정값
     private string _ftpServer = "[REDACTED-HOST]";
@@ -102,18 +103,19 @@ public partial class MainWindow : Window
             {
                 if (latestVersion > currentVersion)
                 {
-                    if (MessageBox.Show($"새로운 버전({release.TagName})이 발견되었습니다.\n지금 업데이트하시겠습니까?", 
-                        "셀프 업데이트", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
+                    if (MessageBox.Show($"업데이터의 새로운 버전({release.TagName})이 발견되었습니다.\n지금 다운로드하고 종료 시 자동으로 업데이트할까요?\n\n(현재 진행 중인 메인 업데이트에는 영향을 주지 않습니다.)", 
+                        "업데이터 업데이트", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
                     {
                         var asset = release.Assets.FirstOrDefault(a => a.Name == "OpenUpdater.exe");
                         if (asset != null)
                         {
-                            var tempFile = Path.Combine(Path.GetTempPath(), "OpenUpdater_New.exe");
+                            var tempFile = Path.Combine(Path.GetTempPath(), $"OpenUpdater_v{latestVersion}.exe");
                             var result = await ghService.DownloadFileAsync(tempFile, asset.BrowserDownloadUrl);
 
                             if (result.Success)
                             {
-                                ApplySelfUpdate(tempFile);
+                                _pendingSelfUpdatePath = tempFile; // 예약만 함
+                                MessageBox.Show("업데이트가 예약되었습니다.\n프로그램 종료 시 자동으로 적용됩니다.", "업데이트 예약 완료", MessageBoxButton.OK, MessageBoxImage.Information);
                             }
                         }
                     }
@@ -126,8 +128,10 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ApplySelfUpdate(string newExePath)
+    private void ApplySelfUpdateIfPending()
     {
+        if (string.IsNullOrEmpty(_pendingSelfUpdatePath) || !File.Exists(_pendingSelfUpdatePath)) return;
+
         try
         {
             var currentExe = Process.GetCurrentProcess().MainModule?.FileName;
@@ -137,7 +141,7 @@ public partial class MainWindow : Window
             var script = $@"
 @echo off
 timeout /t 2 /nobreak > nul
-move /y ""{newExePath}"" ""{currentExe}""
+move /y ""{_pendingSelfUpdatePath}"" ""{currentExe}""
 start """" ""{currentExe}""
 del ""%~f0""
 ";
@@ -150,13 +154,12 @@ del ""%~f0""
                 CreateNoWindow = true,
                 UseShellExecute = false
             });
-
-            Application.Current.Shutdown();
+            
+            Logger.WriteLog("AUTOUPDATE", "MAIN", "ApplySelfUpdate", "예약실행", $"Swap: {_pendingSelfUpdatePath} -> {currentExe}");
         }
         catch (Exception ex)
         {
             Logger.Error("ApplySelfUpdate", ex);
-            MessageBox.Show($"업데이트 적용 중 오류가 발생했습니다: {ex.Message}");
         }
     }
 
@@ -330,6 +333,8 @@ del ""%~f0""
     {
         try
         {
+            ApplySelfUpdateIfPending();
+
             var exePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, _targetExeName);
             if (File.Exists(exePath))
             {
@@ -376,6 +381,7 @@ del ""%~f0""
     {
         _isStop = true;
         _downloadCts?.Cancel();
+        ApplySelfUpdateIfPending();
         Application.Current.Shutdown();
     }
 }
