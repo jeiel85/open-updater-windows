@@ -4,6 +4,13 @@ obj/
 out/
 Release/
 Debug/
+publish/
+
+# Runtime data (secrets, logs, temp)
+Log/
+*.ini
+UpdateTemp/
+BACKUP/
 
 # Visual Studio
 .vs/

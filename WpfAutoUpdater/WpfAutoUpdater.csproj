@@ -19,10 +19,12 @@
     <PublishReadyToRun>false</PublishReadyToRun>
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
+    <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\AutoUpdate.Shared\AutoUpdate.Shared.csproj" />
+    <Resource Include="app.ico" />
   </ItemGroup>
 
 </Project>

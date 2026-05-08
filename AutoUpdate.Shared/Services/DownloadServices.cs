@@ -40,6 +40,16 @@ namespace AutoUpdate.Shared.Services
     /// </summary>
     public class FtpDownloadService
     {
+        // .NET Core/9는 EUC-KR 같은 코드페이지를 BCL 기본에 포함하지 않음 →
+        // System.Text.Encoding.CodePages 패키지의 프로바이더를 1회 등록해 GetEncoding("euc-kr") 활성화.
+        static FtpDownloadService()
+        {
+            try { Encoding.RegisterProvider(CodePagesEncodingProvider.Instance); } catch { }
+        }
+
+        private const int ConnectTimeoutMs = 15000;
+        private const int ReadWriteTimeoutMs = 60000;
+
         private readonly string _server;
         private readonly string _username;
         private readonly string _password;
@@ -56,35 +66,38 @@ namespace AutoUpdate.Shared.Services
             _server = server;
             _username = username;
             _password = password;
-            _port = port;
+            _port = port <= 0 ? 21 : port;
             _usePassive = usePassive;
         }
 
-        /// <summary>
-        /// FTP 서버 연결 테스트
-        /// </summary>
+        private FtpWebRequest CreateRequest(string url, string method)
+        {
+            var request = (FtpWebRequest)WebRequest.Create(url);
+            request.Credentials = new NetworkCredential(_username, _password);
+            request.Method = method;
+            request.UsePassive = _usePassive;
+            request.KeepAlive = false;
+            request.Timeout = ConnectTimeoutMs;
+            request.ReadWriteTimeout = ReadWriteTimeoutMs;
+            return request;
+        }
+
         public async Task<bool> TestConnectionAsync()
         {
             try
             {
                 var url = $"ftp://{_server}:{_port}/";
-                var request = (FtpWebRequest)WebRequest.Create(url);
-                request.Credentials = new NetworkCredential(_username, _password);
-                request.Method = WebRequestMethods.Ftp.ListDirectory;
-                request.UsePassive = _usePassive;
-
+                var request = CreateRequest(url, WebRequestMethods.Ftp.ListDirectory);
                 using var response = await request.GetResponseAsync();
                 return true;
             }
-            catch
+            catch (Exception ex)
             {
+                Logger.Error("FtpDownloadService.TestConnection", ex);
                 return false;
             }
         }
 
-        /// <summary>
-        /// 파일 리스트 가져오기
-        /// </summary>
         public async Task<List<string>> GetFileListAsync(string remotePath)
         {
             var result = new List<string>();
@@ -92,15 +105,12 @@ namespace AutoUpdate.Shared.Services
             try
             {
                 var url = $"ftp://{_server}:{_port}/{remotePath}";
-                var request = (FtpWebRequest)WebRequest.Create(url);
-                request.Credentials = new NetworkCredential(_username, _password);
-                request.Method = WebRequestMethods.Ftp.ListDirectoryDetails;
-                request.UsePassive = _usePassive;
+                var request = CreateRequest(url, WebRequestMethods.Ftp.ListDirectoryDetails);
 
                 using var response = await request.GetResponseAsync();
                 using var reader = new StreamReader(response.GetResponseStream(), Encoding.GetEncoding("euc-kr"));
 
-                string line;
+                string? line;
                 while ((line = await reader.ReadLineAsync()) != null)
                 {
                     var parts = line.Split(new[] { ' ' }, 9, StringSplitOptions.RemoveEmptyEntries);
@@ -121,15 +131,12 @@ namespace AutoUpdate.Shared.Services
             }
             catch (Exception ex)
             {
-                Logger.Error("FtpDownloadService", ex);
+                Logger.Error("FtpDownloadService.GetFileList", ex);
             }
 
             return result;
         }
 
-        /// <summary>
-        /// 파일 다운로드
-        /// </summary>
         public async Task<DownloadResult> DownloadFileAsync(string localPath, string remotePath, CancellationTokenSource? cts = null)
         {
             _cts = cts ?? new CancellationTokenSource();
@@ -141,69 +148,87 @@ namespace AutoUpdate.Shared.Services
                 if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                     Directory.CreateDirectory(dir);
 
-                var url = $"ftp://{_server}/{remotePath}";
-                var request = (FtpWebRequest)WebRequest.Create(url);
-                request.Credentials = new NetworkCredential(_username, _password);
-                request.Method = WebRequestMethods.Ftp.DownloadFile;
-                request.UseBinary = true;
-                request.UsePassive = _usePassive;
+                var url = $"ftp://{_server}:{_port}/{remotePath}";
 
-                var sizeRequest = (FtpWebRequest)WebRequest.Create(url);
-                sizeRequest.Credentials = new NetworkCredential(_username, _password);
-                sizeRequest.Method = WebRequestMethods.Ftp.GetFileSize;
+                var sizeRequest = CreateRequest(url, WebRequestMethods.Ftp.GetFileSize);
                 sizeRequest.UseBinary = true;
-                sizeRequest.UsePassive = _usePassive;
-
                 using (var sizeResponse = await sizeRequest.GetResponseAsync())
                 {
                     result.FileSize = sizeResponse.ContentLength;
                 }
 
-                using var response = (FtpWebResponse)await request.GetResponseAsync();
-                using var ftpStream = response.GetResponseStream();
-                using var fileStream = new FileStream(localPath, FileMode.Create, FileAccess.Write);
+                var request = CreateRequest(url, WebRequestMethods.Ftp.DownloadFile);
+                request.UseBinary = true;
 
-                var buffer = new byte[8192];
-                long totalRead = 0;
-                int read;
-
-                while ((read = await ftpStream.ReadAsync(buffer, 0, buffer.Length, _cts.Token)) > 0)
+                using (var response = (FtpWebResponse)await request.GetResponseAsync())
+                using (var ftpStream = response.GetResponseStream())
+                using (var fileStream = new FileStream(localPath, FileMode.Create, FileAccess.Write))
                 {
-                    if (_cts.Token.IsCancellationRequested)
+                    var buffer = new byte[8192];
+                    long totalRead = 0;
+                    int read;
+
+                    while ((read = await ftpStream.ReadAsync(buffer.AsMemory(0, buffer.Length), _cts.Token)) > 0)
                     {
-                        result.Success = false;
-                        result.ErrorMessage = "사용자가 취소했습니다.";
-                        return result;
+                        if (_cts.Token.IsCancellationRequested)
+                        {
+                            result.ErrorMessage = "사용자가 취소했습니다.";
+                            break;
+                        }
+
+                        await fileStream.WriteAsync(buffer.AsMemory(0, read), _cts.Token);
+                        totalRead += read;
+
+                        ProgressChanged?.Invoke(this, new DownloadProgress
+                        {
+                            TotalSize = result.FileSize,
+                            DownloadedSize = totalRead,
+                            CurrentFile = remotePath
+                        });
                     }
 
-                    await fileStream.WriteAsync(buffer.AsMemory(0, read), _cts.Token);
-                    totalRead += read;
-
-                    ProgressChanged?.Invoke(this, new DownloadProgress
-                    {
-                        TotalSize = result.FileSize,
-                        DownloadedSize = totalRead,
-                        CurrentFile = remotePath
-                    });
+                    result.DownloadedSize = totalRead;
                 }
 
-                result.Success = true;
-                result.DownloadedSize = totalRead;
+                if (_cts.Token.IsCancellationRequested)
+                {
+                    TryDelete(localPath);
+                    result.Success = false;
+                    result.ErrorMessage ??= "다운로드가 취소되었습니다.";
+                }
+                else if (result.FileSize > 0 && result.DownloadedSize != result.FileSize)
+                {
+                    TryDelete(localPath);
+                    result.Success = false;
+                    result.ErrorMessage = $"파일 크기 불일치: 기대 {result.FileSize}바이트, 실제 {result.DownloadedSize}바이트";
+                    Logger.WriteLog("AUTOUPDATE", "FtpDownloadService", "Download", "무결성실패", result.ErrorMessage);
+                }
+                else
+                {
+                    result.Success = true;
+                }
             }
             catch (OperationCanceledException)
             {
+                TryDelete(localPath);
                 result.Success = false;
                 result.ErrorMessage = "다운로드가 취소되었습니다.";
             }
             catch (Exception ex)
             {
+                TryDelete(localPath);
                 result.Success = false;
                 result.ErrorMessage = ex.Message;
-                Logger.Error("FtpDownloadService", ex);
+                Logger.Error("FtpDownloadService.Download", ex);
             }
 
             DownloadCompleted?.Invoke(this, result);
             return result;
+        }
+
+        private static void TryDelete(string path)
+        {
+            try { if (File.Exists(path)) File.Delete(path); } catch { }
         }
 
         /// <summary>
@@ -252,7 +277,7 @@ namespace AutoUpdate.Shared.Services
             _owner = owner;
             _repo = repo;
             _tag = tag;
-            _client = new HttpClient();
+            _client = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
             _client.DefaultRequestHeaders.Add("User-Agent", "OpenUpdater");
         }
 

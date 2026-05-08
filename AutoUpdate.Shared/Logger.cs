@@ -23,7 +23,10 @@ namespace AutoUpdate.Shared
         {
             try
             {
-                string logPath = Path.Combine(_logFolder ?? Path.GetDirectoryName(Environment.ProcessPath) ?? ".", "Log");
+                // _logFolder가 이미 'Log'로 설정된 경우 중복 추가하지 않음
+                string logPath = !string.IsNullOrEmpty(_logFolder)
+                    ? _logFolder
+                    : Path.Combine(Path.GetDirectoryName(Environment.ProcessPath) ?? ".", "Log");
                 string subFolder = Path.Combine(logPath, folderName);
 
                 if (!Directory.Exists(subFolder))

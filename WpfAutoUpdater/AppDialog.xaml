@@ -1,0 +1,133 @@
+<Window x:Class="WpfAutoUpdater.AppDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title=""
+        Width="440"
+        SizeToContent="Height"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        FontFamily="Inter, Segoe UI Variable Display, Segoe UI, 맑은 고딕"
+        TextOptions.TextFormattingMode="Ideal"
+        TextOptions.TextRenderingMode="ClearType"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        MouseLeftButtonDown="Window_MouseLeftButtonDown">
+
+    <Window.Resources>
+        <SolidColorBrush x:Key="Primary" Color="#0078D4"/>
+        <SolidColorBrush x:Key="PrimaryHover" Color="#106EBE"/>
+        <SolidColorBrush x:Key="PrimaryPressed" Color="#005A9E"/>
+        <SolidColorBrush x:Key="Surface" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="SurfaceContainer" Color="#EEEEEE"/>
+        <SolidColorBrush x:Key="SurfaceContainerHigh" Color="#E8E8E8"/>
+        <SolidColorBrush x:Key="BorderSoft" Color="#DADADA"/>
+        <SolidColorBrush x:Key="OnSurface" Color="#1A1A1A"/>
+        <SolidColorBrush x:Key="OnSurfaceVariant" Color="#666666"/>
+        <SolidColorBrush x:Key="Tertiary" Color="#974700"/>
+        <SolidColorBrush x:Key="TertiaryContainer" Color="#FFF4E5"/>
+        <SolidColorBrush x:Key="Error" Color="#BA1A1A"/>
+        <SolidColorBrush x:Key="ErrorContainer" Color="#FFDAD6"/>
+        <SolidColorBrush x:Key="InfoContainer" Color="#E1F0FF"/>
+
+        <Style x:Key="PrimaryButton" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource Primary}"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="20,9"/>
+            <Setter Property="MinWidth" Value="92"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" Background="{TemplateBinding Background}"
+                                CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="{DynamicResource PrimaryHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="{DynamicResource PrimaryPressed}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+            <Setter Property="Background" Value="{DynamicResource Surface}"/>
+            <Setter Property="Foreground" Value="{DynamicResource OnSurface}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" Background="{TemplateBinding Background}"
+                                BorderBrush="{DynamicResource BorderSoft}" BorderThickness="1"
+                                CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="{DynamicResource SurfaceContainer}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="{DynamicResource SurfaceContainerHigh}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Border CornerRadius="10" Background="{DynamicResource Surface}"
+            BorderBrush="{DynamicResource BorderSoft}" BorderThickness="1">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="22" Color="#000000" Opacity="0.28" ShadowDepth="4"/>
+        </Border.Effect>
+
+        <Grid Margin="24,22,24,18">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Border x:Name="iconBox" Grid.Column="0" Width="36" Height="36" CornerRadius="8"
+                        Background="{DynamicResource InfoContainer}" Margin="0,0,14,0">
+                    <TextBlock x:Name="iconGlyph" Text="ℹ" FontSize="18" FontWeight="Bold"
+                               Foreground="{DynamicResource Primary}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <TextBlock x:Name="lblTitle" Grid.Column="1" Text="제목"
+                           FontSize="17" FontWeight="SemiBold"
+                           Foreground="{DynamicResource OnSurface}"
+                           VerticalAlignment="Center" TextWrapping="Wrap"/>
+            </Grid>
+
+            <TextBlock x:Name="lblMessage" Grid.Row="1" Text="메시지"
+                       FontSize="13" Foreground="{DynamicResource OnSurfaceVariant}"
+                       TextWrapping="Wrap" Margin="50,8,0,0" LineHeight="20"/>
+
+            <StackPanel Grid.Row="2" Orientation="Horizontal"
+                        HorizontalAlignment="Right" Margin="0,22,0,0">
+                <Button x:Name="btnLeft" Visibility="Collapsed" Style="{StaticResource SecondaryButton}"
+                        Margin="0,0,8,0" Click="OnLeftClick"/>
+                <Button x:Name="btnMid" Visibility="Collapsed" Style="{StaticResource SecondaryButton}"
+                        Margin="0,0,8,0" Click="OnMidClick"/>
+                <Button x:Name="btnRight" Style="{StaticResource PrimaryButton}" Click="OnRightClick"/>
+            </StackPanel>
+        </Grid>
+    </Border>
+</Window>

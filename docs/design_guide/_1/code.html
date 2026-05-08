@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Windows Update Client - Settings</title>
+<!-- Google Fonts: Inter -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<!-- Material Symbols -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Tailwind Theme Config -->
+<script id="tailwind-config">
+  tailwind.config = {
+    darkMode: "class",
+    theme: {
+      extend: {
+        "colors": {
+                "inverse-on-surface": "#f1f1f1",
+                "on-primary-container": "#ffffff",
+                "on-tertiary-container": "#ffffff",
+                "secondary-container": "#e4e2e1",
+                "surface-dim": "#dadada",
+                "surface-container": "#eeeeee",
+                "inverse-primary": "#a3c9ff",
+                "on-tertiary": "#ffffff",
+                "on-surface": "#1a1c1c",
+                "on-background": "#1a1c1c",
+                "on-secondary-fixed": "#1b1c1c",
+                "surface-container-highest": "#e2e2e2",
+                "tertiary-fixed": "#ffdbc8",
+                "surface-container-lowest": "#ffffff",
+                "on-surface-variant": "#404752",
+                "secondary-fixed-dim": "#c8c6c6",
+                "on-error-container": "#93000a",
+                "tertiary-fixed-dim": "#ffb689",
+                "on-tertiary-fixed": "#311300",
+                "error": "#ba1a1a",
+                "surface-container-high": "#e8e8e8",
+                "on-secondary": "#ffffff",
+                "tertiary-container": "#bc5b00",
+                "error-container": "#ffdad6",
+                "surface-bright": "#f9f9f9",
+                "primary-fixed": "#d3e3ff",
+                "on-primary": "#ffffff",
+                "inverse-surface": "#2f3131",
+                "on-secondary-fixed-variant": "#474747",
+                "surface": "#f9f9f9",
+                "primary-fixed-dim": "#a3c9ff",
+                "on-primary-fixed": "#001c39",
+                "tertiary": "#974700",
+                "secondary": "#5f5e5e",
+                "on-secondary-container": "#656464",
+                "primary": "#005faa",
+                "primary-container": "#0078d4",
+                "surface-container-low": "#f3f3f3",
+                "background": "#f9f9f9",
+                "surface-variant": "#e2e2e2",
+                "outline": "#717783",
+                "on-primary-fixed-variant": "#004883",
+                "surface-tint": "#0060ab",
+                "outline-variant": "#c0c7d4",
+                "secondary-fixed": "#e4e2e1",
+                "on-tertiary-fixed-variant": "#743500",
+                "on-error": "#ffffff"
+        },
+        "borderRadius": {
+                "DEFAULT": "0.25rem",
+                "lg": "0.5rem",
+                "xl": "0.75rem",
+                "full": "9999px"
+        },
+        "spacing": {
+                "md": "16px",
+                "gutter": "16px",
+                "xl": "32px",
+                "unit": "4px",
+                "xs": "4px",
+                "sm": "8px",
+                "lg": "24px",
+                "margin": "24px"
+        },
+        "fontFamily": {
+                "display": [
+                        "Inter"
+                ],
+                "body-lg": [
+                        "Inter"
+                ],
+                "headline-lg": [
+                        "Inter"
+                ],
+                "headline-md": [
+                        "Inter"
+                ],
+                "title-lg": [
+                        "Inter"
+                ],
+                "label-sm": [
+                        "Inter"
+                ],
+                "label-md": [
+                        "Inter"
+                ],
+                "body-md": [
+                        "Inter"
+                ],
+                "caption": ["Inter"],
+                "h1": ["Inter"],
+                "h2": ["Inter"],
+                "button": ["Inter"]
+        },
+        "fontSize": {
+                "display": [
+                        "40px",
+                        {
+                                "lineHeight": "52px",
+                                "letterSpacing": "-0.02em",
+                                "fontWeight": "600"
+                        }
+                ],
+                "body-lg": [
+                        "16px",
+                        {
+                                "lineHeight": "24px",
+                                "fontWeight": "400"
+                        }
+                ],
+                "headline-lg": [
+                        "32px",
+                        {
+                                "lineHeight": "40px",
+                                "letterSpacing": "-0.01em",
+                                "fontWeight": "600"
+                        }
+                ],
+                "headline-md": [
+                        "24px",
+                        {
+                                "lineHeight": "32px",
+                                "fontWeight": "600"
+                        }
+                ],
+                "title-lg": [
+                        "20px",
+                        {
+                                "lineHeight": "28px",
+                                "fontWeight": "500"
+                        }
+                ],
+                "label-sm": [
+                        "11px",
+                        {
+                                "lineHeight": "14px",
+                                "letterSpacing": "0.05em",
+                                "fontWeight": "600"
+                        }
+                ],
+                "label-md": [
+                        "12px",
+                        {
+                                "lineHeight": "16px",
+                                "letterSpacing": "0.02em",
+                                "fontWeight": "500"
+                        }
+                ],
+                "body-md": [
+                        "14px",
+                        {
+                                "lineHeight": "20px",
+                                "fontWeight": "400"
+                        }
+                ],
+                "caption": ["12px", {"lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "500"}],
+                "h1": ["28px", {"lineHeight": "36px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+                "h2": ["20px", {"lineHeight": "28px", "fontWeight": "600"}],
+                "button": ["14px", {"lineHeight": "20px", "fontWeight": "600"}]
+        }
+},
+    },
+  }
+</script>
+<style>
+        body {
+            background-image: radial-gradient(circle at top right, rgba(163, 201, 255, 0.15), transparent 40%),
+                              radial-gradient(circle at bottom left, rgba(163, 201, 255, 0.1), transparent 40%);
+        }
+        
+        /* Custom Toggle Switch Styles */
+        .toggle-checkbox:checked {
+            right: 0;
+            border-color: transparent;
+        }
+        .toggle-checkbox:checked + .toggle-label {
+            background-color: var(--tw-colors-primary-container);
+        }
+        .toggle-checkbox:checked + .toggle-label:after {
+            transform: translateX(100%);
+            border-color: transparent;
+        }
+        
+        /* Level 1 Glassmorphism Base Class */
+        .glass-card {
+            background-color: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(40px);
+            border: 1px solid rgba(0, 0, 0, 0.08);
+            transition: all 200ms ease-in-out;
+        }
+        .glass-card:hover {
+            background-color: rgba(255, 255, 255, 0.95);
+            border-color: rgba(0, 0, 0, 0.12);
+        }
+    </style>
+</head>
+<body class="bg-background text-on-surface h-screen w-screen overflow-hidden flex flex-col font-display">
+<!-- TopAppBar -->
+<header class="flex justify-between items-center w-full px-md h-12 bg-surface/80 backdrop-blur-xl border-b border-outline-variant/20 z-50">
+<div class="flex items-center gap-sm text-body-md font-display font-semibold text-on-surface">
+<!-- App Icon Placeholder -->
+<span class="material-symbols-outlined text-primary text-[18px]">update</span>
+            Windows Update Client
+        </div>
+<div class="flex items-center gap-xs">
+<button class="w-12 h-12 flex items-center justify-center hover:bg-surface-variant transition-colors duration-200 text-on-surface-variant">
+<span class="material-symbols-outlined text-[18px]">remove</span>
+</button>
+<button class="w-12 h-12 flex items-center justify-center hover:bg-surface-variant transition-colors duration-200 text-on-surface-variant">
+<span class="material-symbols-outlined text-[18px]">check_box_outline_blank</span>
+</button>
+<button class="w-12 h-12 flex items-center justify-center hover:bg-[#E81123] hover:text-white transition-colors duration-200 text-on-surface-variant">
+<span class="material-symbols-outlined text-[18px]">close</span>
+</button>
+</div>
+</header>
+<div class="flex flex-1 relative w-full h-[calc(100vh-48px)]">
+<!-- SideNavBar -->
+<nav class="fixed left-0 top-12 h-[calc(100vh-48px)] flex flex-col py-lg bg-surface-container-low/80 backdrop-blur-2xl border-r border-outline-variant/20 w-[280px] z-40">
+<div class="px-lg mb-xl">
+<h1 class="text-h2 font-display font-bold text-on-surface mb-xs">Windows Update</h1>
+<p class="text-caption font-caption text-on-surface-variant">Up to date</p>
+</div>
+<div class="flex flex-col gap-xs px-sm">
+<!-- Inactive Tab: Check for Updates -->
+<a class="flex items-center gap-md text-on-surface-variant px-md py-sm hover:bg-surface-variant transition-all rounded-lg font-display text-body-md" href="#">
+<span class="material-symbols-outlined">system_update_alt</span>
+<span>Check for Updates</span>
+</a>
+<!-- Active Tab: Settings -->
+<a class="flex items-center gap-md bg-primary-container/10 text-primary border-l-4 border-primary px-md py-sm rounded-r-lg font-display text-body-md font-bold" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">settings</span>
+<span>Settings</span>
+</a>
+</div>
+<div class="mt-auto px-lg flex items-center gap-md">
+<div class="w-8 h-8 rounded-full bg-surface-container-high flex items-center justify-center border border-outline-variant/20">
+<span class="material-symbols-outlined text-on-surface-variant text-[16px]">person</span>
+</div>
+<div class="flex flex-col">
+<span class="text-caption font-caption text-on-surface">System Administrator</span>
+</div>
+</div>
+</nav>
+<!-- Main Content Area -->
+<main class="ml-[280px] flex-1 overflow-y-auto p-xl scroll-smooth">
+<div class="max-w-4xl mx-auto w-full">
+<header class="mb-xl">
+<h2 class="text-display font-display text-on-surface">설정</h2>
+<p class="text-body-lg font-body-lg text-on-surface-variant mt-sm">클라이언트 동작 및 다운로드 환경을 구성합니다.</p>
+</header>
+<div class="flex flex-col gap-lg">
+<!-- Network Settings Group -->
+<section class="flex flex-col gap-md">
+<h3 class="text-h2 font-h2 text-on-surface mb-xs flex items-center gap-sm">
+<span class="material-symbols-outlined text-primary text-[20px]">cloud</span>
+                            네트워크 및 경로
+                        </h3>
+<div class="glass-card rounded-xl p-lg flex flex-col gap-lg">
+<!-- Update Server Address -->
+<div class="flex flex-col gap-sm">
+<label class="text-body-md font-body-md text-on-surface-variant font-medium" for="server-selection">업데이트 서버 선택</label>
+<div class="relative w-full group">
+<span class="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant material-symbols-outlined text-[18px]">dns</span>
+<select class="w-full bg-surface-container-low border-b border-t-0 border-x-0 border-outline text-on-surface font-body-md text-body-md py-sm pl-10 pr-md focus:border-primary focus:ring-0 transition-colors duration-200 appearance-none cursor-pointer" id="server-selection">
+<option class="bg-surface-container-high" value="https://update.windows.local/v2/">기본 서버 (Global)</option>
+<option class="bg-surface-container-high" value="https://kr-update.windows.local/v2/">아시아 서버 (Korea)</option>
+<option class="bg-surface-container-high" value="https://test-update.windows.local/v2/">개발용 테스트 서버</option>
+</select>
+<span class="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant material-symbols-outlined text-[18px] pointer-events-none">expand_more</span>
+</div>
+</div>
+<hr class="border-outline-variant/20 border-t"/><div class="flex flex-col gap-sm">
+<label class="text-body-md font-body-md text-on-surface-variant font-medium" for="server-address">업데이트 서버 주소</label>
+<div class="relative w-full group">
+<span class="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant material-symbols-outlined text-[18px]">language</span>
+<input class="w-full bg-surface-container-low border-b border-t-0 border-x-0 border-outline text-on-surface font-body-md text-body-md py-sm pl-10 pr-md focus:border-primary focus:ring-0 transition-colors duration-200" id="server-address" type="text" value="https://update.windows.local/v2/"/>
+</div>
+<p class="text-caption font-caption text-on-surface-variant mt-1">기업 내부 업데이트 서버의 URL을 입력하세요.</p>
+</div>
+<hr class="border-outline-variant/20 border-t"/>
+<!-- File Download Path -->
+<div class="flex flex-col gap-sm">
+<label class="text-body-md font-body-md text-on-surface-variant font-medium" for="download-path">파일 다운로드 경로</label>
+<div class="flex items-center gap-sm w-full">
+<div class="relative flex-1">
+<span class="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant material-symbols-outlined text-[18px]">folder</span>
+<input class="w-full bg-surface-container-low border-b border-t-0 border-x-0 border-outline text-on-surface font-body-md text-body-md py-sm pl-10 pr-md focus:border-primary focus:ring-0 transition-colors duration-200 cursor-default" id="download-path" readonly="" type="text" value="C:\Windows\SoftwareDistribution\Download"/>
+</div>
+<button class="bg-surface-container border border-outline-variant/30 hover:border-outline-variant hover:bg-surface-container-high text-on-surface font-button text-button py-sm px-md rounded-lg transition-all duration-200 shadow-sm flex items-center gap-xs">
+<span class="material-symbols-outlined text-[18px]">more_horiz</span>
+                                        찾아보기
+                                    </button>
+</div>
+</div>
+</div>
+</section>
+<!-- Behavior Settings Group -->
+<section class="flex flex-col gap-md mt-md">
+<h3 class="text-h2 font-h2 text-on-surface mb-xs flex items-center gap-sm">
+<span class="material-symbols-outlined text-primary text-[20px]">tune</span>
+                            동작 및 참여
+                        </h3>
+<div class="glass-card rounded-xl flex flex-col">
+<!-- Auto-run Toggle -->
+<div class="flex items-center justify-between p-lg hover:bg-surface-variant transition-colors duration-200 rounded-t-xl cursor-pointer" onclick="document.getElementById('toggle-autorun').click()">
+<div class="flex flex-col gap-1">
+<span class="text-body-lg font-body-lg text-on-surface font-medium">업데이트 완료 후 자동 실행</span>
+<span class="text-body-md font-body-md text-on-surface-variant">패키지 설치가 완료되면 시스템 재시작 없이 즉시 반영합니다.</span>
+</div>
+<div class="relative inline-block w-12 mr-2 align-middle select-none transition duration-200 ease-in">
+<input checked="" class="toggle-checkbox absolute block w-6 h-6 rounded-full bg-white border-4 appearance-none cursor-pointer z-10 transition-transform duration-200 ease-in-out border-surface-variant focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-surface" id="toggle-autorun" name="toggle" type="checkbox"/>
+<label class="toggle-label block overflow-hidden h-6 rounded-full bg-surface-variant cursor-pointer transition-colors duration-200 ease-in-out" for="toggle-autorun"></label>
+</div>
+</div>
+<hr class="border-outline-variant/20 border-t mx-lg"/>
+<!-- Join Beta Toggle -->
+<div class="flex items-center justify-between p-lg hover:bg-surface-variant transition-colors duration-200 rounded-b-xl cursor-pointer" onclick="document.getElementById('toggle-beta').click()">
+<div class="flex flex-col gap-1">
+<span class="text-body-lg font-body-lg text-on-surface font-medium flex items-center gap-2">
+                                        베타 버전 참여
+                                        <span class="bg-primary-container/20 text-primary-container text-caption font-caption px-2 py-0.5 rounded-full border border-primary-container/30">실험적 기능</span>
+</span>
+<span class="text-body-md font-body-md text-on-surface-variant">정식 출시 전 새로운 기능을 미리 경험하고 피드백을 제공합니다.</span>
+</div>
+<div class="relative inline-block w-12 mr-2 align-middle select-none transition duration-200 ease-in">
+<input class="toggle-checkbox absolute block w-6 h-6 rounded-full bg-white border-4 appearance-none cursor-pointer z-10 transition-transform duration-200 ease-in-out border-surface-variant focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-surface" id="toggle-beta" name="toggle" type="checkbox"/>
+<label class="toggle-label block overflow-hidden h-6 rounded-full bg-surface-variant cursor-pointer transition-colors duration-200 ease-in-out" for="toggle-beta"></label>
+</div>
+</div>
+</div>
+</section>
+<!-- Theme Settings Group -->
+<section class="flex flex-col gap-md mt-md">
+<h3 class="text-h2 font-h2 text-on-surface mb-xs flex items-center gap-sm">
+<span class="material-symbols-outlined text-primary text-[20px]">palette</span>
+                            화면 테마
+                        </h3>
+<div class="glass-card rounded-xl p-lg flex flex-col gap-sm">
+<label class="text-body-lg font-body-lg text-on-surface font-medium mb-2">테마 선택</label>
+<div class="flex gap-md">
+<label class="flex-1 cursor-pointer">
+<input checked="" class="peer sr-only" name="theme" type="radio" value="light"/>
+<div class="flex items-center gap-sm p-md rounded-lg border border-outline-variant/30 hover:bg-surface-container-low peer-checked:border-primary peer-checked:bg-primary-container/10 transition-all bg-surface">
+<span class="material-symbols-outlined text-on-surface-variant peer-checked:text-primary">light_mode</span>
+<div class="flex flex-col">
+<span class="text-body-md font-medium text-on-surface peer-checked:text-primary">라이트 모드</span>
+<span class="text-caption text-on-surface-variant mt-1">밝은 톤의 기본 테마입니다.</span>
+</div>
+</div>
+</label>
+<label class="flex-1 cursor-pointer">
+<input class="peer sr-only" name="theme" type="radio" value="dark"/>
+<div class="flex items-center gap-sm p-md rounded-lg border border-outline-variant/30 hover:bg-surface-container-low peer-checked:border-primary peer-checked:bg-primary-container/10 transition-all bg-surface">
+<span class="material-symbols-outlined text-on-surface-variant peer-checked:text-primary">dark_mode</span>
+<div class="flex flex-col">
+<span class="text-body-md font-medium text-on-surface peer-checked:text-primary">다크 모드</span>
+<span class="text-caption text-on-surface-variant mt-1">어두운 환경에 적합한 테마입니다.</span>
+</div>
+</div>
+</label>
+</div>
+</div>
+</section>
+<!-- Bottom Action Area -->
+<div class="mt-xl flex justify-end gap-sm">
+<button class="bg-surface-container border border-outline-variant/30 hover:bg-surface-container-high text-on-surface font-button text-button py-sm px-lg rounded-lg transition-all duration-200">
+                            초기화
+                        </button>
+<button class="bg-primary-container hover:bg-primary text-on-primary-container font-button text-button py-sm px-lg rounded-lg transition-all duration-200 shadow-sm">
+                            적용
+                        </button>
+</div>
+</div>
+</div>
+</main>
+</div>
+</body></html>

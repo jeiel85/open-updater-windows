@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+
+<html class="light" lang="ko"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Windows Update Client</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "inverse-on-surface": "#f1f1f1",
+                        "on-primary-container": "#ffffff",
+                        "on-tertiary-container": "#ffffff",
+                        "secondary-container": "#e4e2e1",
+                        "surface-dim": "#dadada",
+                        "surface-container": "#eeeeee",
+                        "inverse-primary": "#a3c9ff",
+                        "on-tertiary": "#ffffff",
+                        "on-surface": "#1a1c1c",
+                        "on-background": "#1a1c1c",
+                        "on-secondary-fixed": "#1b1c1c",
+                        "surface-container-highest": "#e2e2e2",
+                        "tertiary-fixed": "#ffdbc8",
+                        "surface-container-lowest": "#ffffff",
+                        "on-surface-variant": "#404752",
+                        "secondary-fixed-dim": "#c8c6c6",
+                        "on-error-container": "#93000a",
+                        "tertiary-fixed-dim": "#ffb689",
+                        "on-tertiary-fixed": "#311300",
+                        "error": "#ba1a1a",
+                        "surface-container-high": "#e8e8e8",
+                        "on-secondary": "#ffffff",
+                        "tertiary-container": "#bc5b00",
+                        "error-container": "#ffdad6",
+                        "surface-bright": "#f9f9f9",
+                        "primary-fixed": "#d3e3ff",
+                        "on-primary": "#ffffff",
+                        "inverse-surface": "#2f3131",
+                        "on-secondary-fixed-variant": "#474747",
+                        "surface": "#f9f9f9",
+                        "primary-fixed-dim": "#a3c9ff",
+                        "on-primary-fixed": "#001c39",
+                        "tertiary": "#974700",
+                        "secondary": "#5f5e5e",
+                        "on-secondary-container": "#656464",
+                        "primary": "#005faa",
+                        "primary-container": "#0078d4",
+                        "surface-container-low": "#f3f3f3",
+                        "background": "#f9f9f9",
+                        "surface-variant": "#e2e2e2",
+                        "outline": "#717783",
+                        "on-primary-fixed-variant": "#004883",
+                        "surface-tint": "#0060ab",
+                        "outline-variant": "#c0c7d4",
+                        "secondary-fixed": "#e4e2e1",
+                        "on-tertiary-fixed-variant": "#743500",
+                        "on-error": "#ffffff"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "md": "16px",
+                        "gutter": "16px",
+                        "xl": "32px",
+                        "unit": "4px",
+                        "xs": "4px",
+                        "sm": "8px",
+                        "lg": "24px",
+                        "margin": "24px"
+                    },
+                    "fontFamily": {
+                        "display": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "headline-lg": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "title-lg": ["Inter"],
+                        "label-sm": ["Inter"],
+                        "label-md": ["Inter"],
+                        "body-md": ["Inter"]
+                    },
+                    "fontSize": {
+                        "display": ["40px", { "lineHeight": "52px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+                        "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+                        "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+                        "headline-md": ["24px", { "lineHeight": "32px", "fontWeight": "600" }],
+                        "title-lg": ["20px", { "lineHeight": "28px", "fontWeight": "500" }],
+                        "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.05em", "fontWeight": "600" }],
+                        "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+                        "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-surface-container-low text-on-surface h-screen w-screen overflow-hidden flex flex-col selection:bg-primary-container selection:text-on-primary-container">
+<!-- TopAppBar -->
+<header class="bg-surface/80 backdrop-blur-xl flex justify-between items-center px-gutter w-full z-50 docked full-width top-0 h-12 border-b border-outline-variant">
+<div class="flex items-center gap-sm">
+<span class="material-symbols-outlined text-primary" style="font-variation-settings: 'FILL' 1;">update</span>
+<h1 class="font-title-lg text-title-lg font-medium text-on-surface">Windows Update Client</h1>
+</div>
+<div class="flex items-center">
+<button class="w-12 h-12 flex items-center justify-center text-on-surface-variant hover:bg-surface-container-highest transition-colors cursor-pointer active:opacity-70">
+<span class="material-symbols-outlined text-sm">remove</span>
+</button>
+<button class="w-12 h-12 flex items-center justify-center text-on-surface-variant hover:bg-surface-container-highest transition-colors cursor-pointer active:opacity-70">
+<span class="material-symbols-outlined text-sm">check_box_outline_blank</span>
+</button>
+<button class="w-12 h-12 flex items-center justify-center text-on-surface-variant hover:bg-error hover:text-on-error transition-colors cursor-pointer active:opacity-70">
+<span class="material-symbols-outlined text-sm">close</span>
+</button>
+</div>
+</header>
+<div class="flex flex-1 overflow-hidden">
+<!-- SideNavBar -->
+<nav class="bg-surface-container-low backdrop-blur-xl docked h-full left-0 w-72 flex flex-col p-md gap-sm border-r border-outline-variant">
+<a class="flex items-center gap-md bg-secondary-container text-on-secondary-container rounded-lg font-medium border-l-4 border-primary px-md py-sm active:scale-[0.98] transition-transform duration-100" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">update</span>
+<span class="font-body-md text-body-md">Check for Updates</span>
+</a>
+<a class="flex items-center gap-md text-on-surface-variant px-md py-sm hover:bg-surface-container-highest transition-all rounded-lg active:scale-[0.98] duration-100" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span class="font-body-md text-body-md">Settings</span>
+</a>
+</nav>
+<!-- Main Content Area -->
+<main class="flex-1 bg-surface relative flex flex-col rounded-tl-xl border-t border-l border-outline-variant overflow-hidden shadow-[inset_0_4px_12px_rgba(0,0,0,0.02)]">
+<!-- Center Content -->
+<div class="flex-1 flex flex-col items-center justify-center p-xl">
+<div class="max-w-xl w-full flex flex-col items-center text-center">
+<!-- Spinning Icon / Accent -->
+<div class="mb-lg relative flex items-center justify-center w-24 h-24 rounded-full bg-primary-fixed/20">
+<span class="material-symbols-outlined text-primary text-[48px] animate-spin" style="font-variation-settings: 'FILL' 0;">sync</span>
+</div>
+<!-- Main Message -->
+<h2 class="font-display text-display text-on-surface mb-xl tracking-tight">프로그램 업데이트 중입니다...</h2>
+<!-- Progress Bar Container -->
+<div class="w-full space-y-sm mb-lg">
+<div class="flex justify-between items-center w-full px-xs">
+<span class="font-body-md text-body-md text-on-surface-variant">진행 상태</span>
+<span class="font-body-lg text-body-lg text-primary font-semibold">65% 완료</span>
+</div>
+<div class="w-full bg-surface-variant h-3 rounded-full overflow-hidden border border-outline-variant/20 shadow-inner">
+<div class="bg-primary h-full rounded-full transition-all duration-500 ease-out relative overflow-hidden" style="width: 65%;">
+<div class="absolute inset-0 bg-white/20 w-full h-full animate-pulse"></div>
+</div>
+</div>
+</div>
+<!-- Warning Text -->
+<p class="font-body-md text-body-md text-on-surface-variant max-w-md">
+                        PC를 끄지 마십시오. 이 작업은 몇 분 정도 걸릴 수 있습니다.
+                    </p>
+</div>
+</div>
+<!-- Bottom Action Area -->
+<div class="p-lg flex justify-end gap-md border-t border-outline-variant/30 bg-surface-bright">
+<button class="px-xl py-sm rounded-lg font-body-md text-body-md font-medium text-on-surface bg-surface border border-outline-variant hover:bg-surface-container-highest transition-colors shadow-sm">
+                    설정
+                </button>
+<button class="px-xl py-sm rounded-lg font-body-md text-body-md font-medium text-on-surface bg-surface border border-outline-variant hover:bg-surface-container-highest transition-colors shadow-sm">
+                    종료
+                </button>
+<button class="px-xl py-sm rounded-lg font-body-md text-body-md font-medium text-on-primary bg-primary hover:bg-primary-container transition-colors shadow-sm opacity-50 cursor-not-allowed" disabled="">
+                    시작
+                </button>
+</div>
+</main>
+</div>
+</body></html>
