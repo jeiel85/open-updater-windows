@@ -12,57 +12,67 @@ jobs:
     runs-on: windows-latest
 
     steps:
-    - name: Checkout code
+    - name: Checkout
       uses: actions/checkout@v4
 
-    - name: Setup .NET
+    - name: Setup .NET SDK
       uses: actions/setup-dotnet@v4
       with:
         dotnet-version: '9.0.x'
 
-    - name: Restore NuGet packages
+    - name: Restore
       run: dotnet restore WpfAutoUpdater/WpfAutoUpdater.sln
 
-    - name: Set Versioning
+    - name: Set Version
       id: versioning
       shell: pwsh
       run: |
         $tag = "${{ github.ref_name }}"
-        $version = "1.0.0.0" # 기본값
-        
+        $version = "1.0.0.0"
         if ("${{ github.ref_type }}" -eq "tag") {
           $version = $tag -replace '^v', ''
         } else {
-          # 태그가 아닐 경우 csproj에서 추출
           [xml]$csproj = Get-Content WpfAutoUpdater/WpfAutoUpdater/WpfAutoUpdater.csproj
           $version = $csproj.Project.PropertyGroup.Version
         }
-        
         echo "VERSION=$version" >> $env:GITHUB_OUTPUT
-        echo "::notice ::Building WpfAutoUpdater with version $version"
+        echo "::notice ::Building OpenUpdater v$version (net48)"
 
     - name: Build
-      run: dotnet build WpfAutoUpdater/WpfAutoUpdater.csproj --configuration Release --no-restore -p:Version=${{ steps.versioning.outputs.VERSION }} -p:AssemblyVersion=${{ steps.versioning.outputs.VERSION }} -p:FileVersion=${{ steps.versioning.outputs.VERSION }}
+      run: dotnet build WpfAutoUpdater/WpfAutoUpdater/WpfAutoUpdater.csproj -c Release --no-restore -p:Version=${{ steps.versioning.outputs.VERSION }} -p:AssemblyVersion=${{ steps.versioning.outputs.VERSION }} -p:FileVersion=${{ steps.versioning.outputs.VERSION }}
 
-    - name: Publish
-      run: dotnet publish WpfAutoUpdater/WpfAutoUpdater.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:PublishReadyToRun=false -p:Version=${{ steps.versioning.outputs.VERSION }} -p:AssemblyVersion=${{ steps.versioning.outputs.VERSION }} -p:FileVersion=${{ steps.versioning.outputs.VERSION }} -o ./publish
-
-    - name: Verify Build Version
+    - name: Verify
       shell: pwsh
       run: |
-        $exePath = "./publish/OpenUpdater.exe"
-        if (!(Test-Path $exePath)) {
-          Write-Error "Executable not found at $exePath"
+        $exe = "WpfAutoUpdater/WpfAutoUpdater/bin/Release/net48/OpenUpdater.exe"
+        if (!(Test-Path $exe)) {
+          Write-Error "Executable not found at $exe"
           exit 1
         }
-        $fileVersion = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($exePath).FileVersion
-        echo "::notice ::Version verification successful: $fileVersion"
+        $info = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
+        $size = (Get-Item $exe).Length
+        echo "::notice ::OpenUpdater.exe FileVersion=$($info.FileVersion) Size=$size bytes"
+
+    - name: Package
+      shell: pwsh
+      run: |
+        $src = "WpfAutoUpdater/WpfAutoUpdater/bin/Release/net48"
+        $stage = "./publish"
+        New-Item -ItemType Directory -Force -Path $stage | Out-Null
+        Copy-Item "$src/OpenUpdater.exe" $stage
+        Copy-Item "$src/AutoUpdate.Shared.dll" $stage
+        Compress-Archive -Path "$stage/OpenUpdater.exe","$stage/AutoUpdate.Shared.dll" -DestinationPath "$stage/OpenUpdater.zip" -Force
+        $zipSize = (Get-Item "$stage/OpenUpdater.zip").Length
+        echo "::notice ::Packaged OpenUpdater.zip ($zipSize bytes)"
 
     - name: Upload artifact
       uses: actions/upload-artifact@v4
       with:
-        name: OpenUpdater-EXE
-        path: ./publish/OpenUpdater.exe
+        name: OpenUpdater
+        path: |
+          ./publish/OpenUpdater.exe
+          ./publish/AutoUpdate.Shared.dll
+          ./publish/OpenUpdater.zip
 
   release:
     needs: build
@@ -75,38 +85,33 @@ jobs:
     - name: Download artifact
       uses: actions/download-artifact@v4
       with:
-        name: OpenUpdater-EXE
+        name: OpenUpdater
         path: ./artifacts
 
-    - name: Generate Release Notes
-      id: release_notes
+    - name: Generate release notes
       shell: pwsh
       run: |
         $tag = "${{ github.ref_name }}"
-        $version = $tag -replace '^v', ''
-        
         $notes = @"
-        ## OpenUpdater v$version
-        
-        🚀 **이번 릴리즈의 주요 변경 사항**
-        
-        - **대규모 파일 다이어트**: 실행 파일 용량 약 700배 절감 (150MB -> 215KB)
-        - **실행 속도 최적화**: 즉각적인 앱 시작(Instant Start) 구현
-        - **자가 업데이트 안정성**: 종료 시 지연 업데이트 전략 도입
-        - **의존성 정제**: 불필요한 라이브러리 참조 제거
-        
-        📦 **다운로드**
-        아래 Assets 섹션에서 `OpenUpdater.exe`를 다운로드하세요.
+        ## OpenUpdater $tag (.NET Framework 4.8)
+
+        **호환성**
+        - Windows 10 1803+ : .NET Framework 4.8 사전 설치 — 즉시 실행
+        - Windows 7/8/8.1 : 별도 .NET Framework 4.8 런타임 설치 필요
+
+        **다운로드**
+        - ``OpenUpdater.zip`` — EXE + 종속 DLL 일괄
+        - ``OpenUpdater.exe`` + ``AutoUpdate.Shared.dll`` — 개별 파일
         "@
-        
-        # GitHub Actions env에 저장 (줄바꿈 보존을 위해 멀티라인 문자열 처리)
         $notes | Out-File -FilePath release_notes.md -Encoding utf8
-        echo "NOTES_PATH=release_notes.md" >> $env:GITHUB_ENV
 
     - name: Create or Update Release
       uses: softprops/action-gh-release@v1
       with:
-        files: ./artifacts/OpenUpdater.exe
+        files: |
+          ./artifacts/OpenUpdater.zip
+          ./artifacts/OpenUpdater.exe
+          ./artifacts/AutoUpdate.Shared.dll
         body_path: release_notes.md
         name: OpenUpdater ${{ github.ref_name }}
         draft: false
