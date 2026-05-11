@@ -21,7 +21,7 @@ jobs:
         dotnet-version: '9.0.x'
 
     - name: Restore
-      run: dotnet restore WpfAutoUpdater/WpfAutoUpdater.sln
+      run: dotnet restore WpfAutoUpdater.sln
 
     - name: Set Version
       id: versioning
@@ -32,19 +32,19 @@ jobs:
         if ("${{ github.ref_type }}" -eq "tag") {
           $version = $tag -replace '^v', ''
         } else {
-          [xml]$csproj = Get-Content WpfAutoUpdater/WpfAutoUpdater/WpfAutoUpdater.csproj
+          [xml]$csproj = Get-Content WpfAutoUpdater/WpfAutoUpdater.csproj
           $version = $csproj.Project.PropertyGroup.Version
         }
         echo "VERSION=$version" >> $env:GITHUB_OUTPUT
         echo "::notice ::Building OpenUpdater v$version (net48)"
 
     - name: Build
-      run: dotnet build WpfAutoUpdater/WpfAutoUpdater/WpfAutoUpdater.csproj -c Release --no-restore -p:Version=${{ steps.versioning.outputs.VERSION }} -p:AssemblyVersion=${{ steps.versioning.outputs.VERSION }} -p:FileVersion=${{ steps.versioning.outputs.VERSION }}
+      run: dotnet build WpfAutoUpdater/WpfAutoUpdater.csproj -c Release --no-restore -p:Version=${{ steps.versioning.outputs.VERSION }} -p:AssemblyVersion=${{ steps.versioning.outputs.VERSION }} -p:FileVersion=${{ steps.versioning.outputs.VERSION }}
 
     - name: Verify
       shell: pwsh
       run: |
-        $exe = "WpfAutoUpdater/WpfAutoUpdater/bin/Release/net48/OpenUpdater.exe"
+        $exe = "WpfAutoUpdater/bin/Release/net48/OpenUpdater.exe"
         if (!(Test-Path $exe)) {
           Write-Error "Executable not found at $exe"
           exit 1
@@ -56,7 +56,7 @@ jobs:
     - name: Package
       shell: pwsh
       run: |
-        $src = "WpfAutoUpdater/WpfAutoUpdater/bin/Release/net48"
+        $src = "WpfAutoUpdater/bin/Release/net48"
         $stage = "./publish"
         New-Item -ItemType Directory -Force -Path $stage | Out-Null
         Copy-Item "$src/OpenUpdater.exe" $stage
