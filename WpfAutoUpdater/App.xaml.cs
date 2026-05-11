@@ -1,3 +1,4 @@
+using System;
 using System.Diagnostics;
 using System.IO;
 using System.Security.Cryptography;
@@ -16,8 +17,13 @@ public partial class App : Application
     {
         var installDir = Path.GetDirectoryName(Process.GetCurrentProcess().MainModule?.FileName)
                          ?? AppDomain.CurrentDomain.BaseDirectory;
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(installDir.ToLowerInvariant())));
-        var mutexName = $"Local\\OpenUpdater_{hash[..16]}";
+        string hash;
+        using (var sha = SHA256.Create())
+        {
+            var bytes = sha.ComputeHash(Encoding.UTF8.GetBytes(installDir.ToLowerInvariant()));
+            hash = BitConverter.ToString(bytes).Replace("-", "");
+        }
+        var mutexName = $"Local\\OpenUpdater_{hash.Substring(0, 16)}";
 
         _instanceMutex = new Mutex(true, mutexName, out _ownsMutex);
 

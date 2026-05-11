@@ -1,5 +1,12 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Net;
+using System.Net.Http;
 using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace AutoUpdate.Shared.Services
 {
@@ -40,12 +47,7 @@ namespace AutoUpdate.Shared.Services
     /// </summary>
     public class FtpDownloadService
     {
-        // .NET Core/9는 EUC-KR 같은 코드페이지를 BCL 기본에 포함하지 않음 →
-        // System.Text.Encoding.CodePages 패키지의 프로바이더를 1회 등록해 GetEncoding("euc-kr") 활성화.
-        static FtpDownloadService()
-        {
-            try { Encoding.RegisterProvider(CodePagesEncodingProvider.Instance); } catch { }
-        }
+        // net48 BCL은 EUC-KR/CP949를 기본 포함 — 별도 등록 불필요.
 
         private const int ConnectTimeoutMs = 15000;
         private const int ReadWriteTimeoutMs = 60000;
@@ -168,7 +170,7 @@ namespace AutoUpdate.Shared.Services
                     long totalRead = 0;
                     int read;
 
-                    while ((read = await ftpStream.ReadAsync(buffer.AsMemory(0, buffer.Length), _cts.Token)) > 0)
+                    while ((read = await ftpStream.ReadAsync(buffer, 0, buffer.Length, _cts.Token)) > 0)
                     {
                         if (_cts.Token.IsCancellationRequested)
                         {
@@ -176,7 +178,7 @@ namespace AutoUpdate.Shared.Services
                             break;
                         }
 
-                        await fileStream.WriteAsync(buffer.AsMemory(0, read), _cts.Token);
+                        await fileStream.WriteAsync(buffer, 0, read, _cts.Token);
                         totalRead += read;
 
                         ProgressChanged?.Invoke(this, new DownloadProgress
@@ -296,14 +298,50 @@ namespace AutoUpdate.Shared.Services
                 if (!response.IsSuccessStatusCode) return null;
 
                 var json = await response.Content.ReadAsStringAsync();
-                return System.Text.Json.JsonSerializer.Deserialize<GitHubReleaseInfo>(json, new System.Text.Json.JsonSerializerOptions 
-                { 
-                    PropertyNameCaseInsensitive = true 
-                });
+                return ParseReleaseJson(json);
             }
             catch (Exception ex)
             {
                 Logger.Error("GitHubDownloadService", ex);
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// net48 BCL은 System.Text.Json 미포함 — 외부 의존도 최소화를 위해 정규식으로
+        /// 필요한 필드(tag_name, assets[].name, browser_download_url, size)만 추출.
+        /// </summary>
+        private static GitHubReleaseInfo? ParseReleaseJson(string json)
+        {
+            try
+            {
+                var info = new GitHubReleaseInfo();
+                var tagMatch = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
+                if (tagMatch.Success) info.TagName = tagMatch.Groups[1].Value;
+                var htmlMatch = Regex.Match(json, "\"html_url\"\\s*:\\s*\"([^\"]+)\"");
+                if (htmlMatch.Success) info.HtmlUrl = htmlMatch.Groups[1].Value;
+                var assetsUrlMatch = Regex.Match(json, "\"assets_url\"\\s*:\\s*\"([^\"]+)\"");
+                if (assetsUrlMatch.Success) info.AssetsUrl = assetsUrlMatch.Groups[1].Value;
+
+                // assets 배열의 각 객체에서 name + browser_download_url + size 묶음 추출
+                var assetRegex = new Regex(
+                    "\"name\"\\s*:\\s*\"(?<name>[^\"]+)\"[\\s\\S]*?\"browser_download_url\"\\s*:\\s*\"(?<url>[^\"]+)\"[\\s\\S]*?(?:\"size\"\\s*:\\s*(?<size>\\d+))?",
+                    RegexOptions.Compiled);
+                foreach (Match m in assetRegex.Matches(json))
+                {
+                    if (string.IsNullOrEmpty(m.Groups["url"].Value)) continue;
+                    var asset = new GitHubAsset
+                    {
+                        Name = m.Groups["name"].Value,
+                        BrowserDownloadUrl = m.Groups["url"].Value,
+                    };
+                    if (long.TryParse(m.Groups["size"].Value, out var s)) asset.Size = s;
+                    info.Assets.Add(asset);
+                }
+                return info;
+            }
+            catch
+            {
                 return null;
             }
         }
@@ -327,7 +365,7 @@ namespace AutoUpdate.Shared.Services
 
                 result.FileSize = response.Content.Headers.ContentLength ?? 0;
 
-                using var contentStream = await response.Content.ReadAsStreamAsync(_cts.Token);
+                using var contentStream = await response.Content.ReadAsStreamAsync();
                 using var fileStream = new FileStream(localPath, FileMode.Create, FileAccess.Write);
 
                 var buffer = new byte[8192];
@@ -343,7 +381,7 @@ namespace AutoUpdate.Shared.Services
                         return result;
                     }
 
-                    await fileStream.WriteAsync(buffer.AsMemory(0, read), _cts.Token);
+                    await fileStream.WriteAsync(buffer, 0, read, _cts.Token);
                     totalRead += read;
 
                     ProgressChanged?.Invoke(this, new DownloadProgress
@@ -414,7 +452,7 @@ namespace AutoUpdate.Shared.Services
 
                 result.FileSize = response.Content.Headers.ContentLength ?? 0;
 
-                using var contentStream = await response.Content.ReadAsStreamAsync(_cts.Token);
+                using var contentStream = await response.Content.ReadAsStreamAsync();
                 using var fileStream = new FileStream(localPath, FileMode.Create, FileAccess.Write);
 
                 var buffer = new byte[8192];
@@ -430,7 +468,7 @@ namespace AutoUpdate.Shared.Services
                         return result;
                     }
 
-                    await fileStream.WriteAsync(buffer.AsMemory(0, read), _cts.Token);
+                    await fileStream.WriteAsync(buffer, 0, read, _cts.Token);
                     totalRead += read;
 
                     ProgressChanged?.Invoke(this, new DownloadProgress

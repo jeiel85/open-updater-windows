@@ -1,7 +1,13 @@
+using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
+using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -276,6 +282,9 @@ del ""%~f0""
                 Directory.Delete(_tempPath, true);
             Directory.CreateDirectory(_tempPath);
 
+            // 원본 호환: 다운로드 시작 직전 로컬 EXE + 고정 프로세스 일괄 종료
+            await PreKillTargetProcessesAsync();
+
             await DownloadFilesAsync();
         }
         catch (Exception ex)
@@ -408,30 +417,77 @@ del ""%~f0""
         });
     }
 
+    /// <summary>
+    /// 원본(frmMain.cs btnUpdateRenew_Click)의 폴더별 정책을 그대로 포팅:
+    /// - Compulsion: readonly 해제 + 강제 덮어쓰기 + (DLL/OCX면 regsvr32 등록)
+    /// - Patch    : DBName이 bluepot1121/roro1121 + VCAT 버전 체크 통과 시에만 덮어쓰기
+    /// - Default  : 기존 파일이 없을 때만 복사 (기존 보호) — 루트에만
+    /// - Etc      : 기존 파일이 없을 때만 복사 + 하위 폴더 구조 유지
+    /// - 그 외    : 안전 기본 = readonly 해제 + 덮어쓰기
+    /// - Update.inf: BaseDir 루트 + BACKUP/ 양쪽 복사
+    /// </summary>
     private async Task ApplyUpdatesAsync()
     {
         if (!Directory.Exists(_tempPath)) return;
 
-        // ZIP 압축해제 (압축해제된 폴더만 이후 복사 대상으로 사용)
+        if (!Directory.Exists(_backupPath))
+            Directory.CreateDirectory(_backupPath);
+
+        var baseDir = AppDomain.CurrentDomain.BaseDirectory;
+        var baseFull = Path.GetFullPath(baseDir).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var currentExeFull = Path.GetFullPath(Process.GetCurrentProcess().MainModule?.FileName ?? "");
+
+        // === 1단계: ZIP 압축해제 ===
+        lblFileName.Text = "압축 해제 중...";
+        lblFileCheck.Text = "";
         var zipFiles = Directory.GetFiles(_tempPath, "*.zip", SearchOption.TopDirectoryOnly);
         int corruptedZipCount = 0;
+        var zipExtracts = new List<(string ZipName, string ExtractPath, string[] Files)>();
+
         foreach (var zipFile in zipFiles)
         {
-            var extractPath = Path.Combine(_tempPath, Path.GetFileNameWithoutExtension(zipFile));
+            var zipName = Path.GetFileNameWithoutExtension(zipFile);
+            var extractPath = Path.Combine(_tempPath, zipName);
+            lblFileCheck.Text = $"압축 해제: {Path.GetFileName(zipFile)}";
+            await Task.Delay(50);
+
             try
             {
                 if (Directory.Exists(extractPath))
                     Directory.Delete(extractPath, true);
-                System.IO.Compression.ZipFile.ExtractToDirectory(zipFile, extractPath, true);
-                lblFileCheck.Text = $"압축해제: {Path.GetFileName(zipFile)}";
-                Logger.WriteLog("AUTOUPDATE", "MAIN", "Extract", "성공", zipFile);
+                // ZIP 내부 entry name이 CP949(MS949)로 인코딩된 경우 — 한글 파일명 정상 복원
+                // net48엔 ExtractToDirectory의 4-인수(overwrite) 오버로드가 없어 수동 추출
+                await Task.Run(() =>
+                {
+                    using (var archive = System.IO.Compression.ZipFile.Open(
+                        zipFile, System.IO.Compression.ZipArchiveMode.Read,
+                        System.Text.Encoding.GetEncoding(949)))
+                    {
+                        foreach (var entry in archive.Entries)
+                        {
+                            var dest = Path.Combine(extractPath, entry.FullName);
+                            if (string.IsNullOrEmpty(entry.Name))
+                            {
+                                // 디렉토리 엔트리
+                                Directory.CreateDirectory(dest);
+                                continue;
+                            }
+                            var destDir = Path.GetDirectoryName(dest);
+                            if (!string.IsNullOrEmpty(destDir) && !Directory.Exists(destDir))
+                                Directory.CreateDirectory(destDir);
+                            entry.ExtractToFile(dest, overwrite: true);
+                        }
+                    }
+                });
+                var files = Directory.GetFiles(extractPath, "*.*", SearchOption.AllDirectories);
+                zipExtracts.Add((zipName, extractPath, files));
+                Logger.WriteLog("AUTOUPDATE", "MAIN", "Extract", "성공", $"{zipName} ({files.Length}개 파일)");
             }
             catch (Exception ex)
             {
                 corruptedZipCount++;
                 Logger.Error("ApplyUpdates.Extract", ex);
                 Logger.WriteLog("AUTOUPDATE", "MAIN", "Extract", "ZIP손상", zipFile);
-                // 손상 파일 삭제 — 다음 실행 시 재다운로드되도록
                 try { File.Delete(zipFile); } catch { }
                 if (Directory.Exists(extractPath))
                 {
@@ -442,76 +498,347 @@ del ""%~f0""
 
         if (corruptedZipCount > 0)
         {
-            lblFileCheck.Text = $"손상된 압축 파일 {corruptedZipCount}개 — 다음 실행 시 재다운로드됩니다.";
             AppDialog.Show(this, "압축 해제 실패",
                 $"{corruptedZipCount}개의 압축 파일이 손상되어 적용되지 않았습니다.\n다음 업데이트 시 자동으로 재다운로드됩니다.",
                 AppDialogButtons.Ok, AppDialogIcon.Warning);
         }
 
-        if (!Directory.Exists(_backupPath))
-            Directory.CreateDirectory(_backupPath);
-
-        // ZIP 파일 자체는 복사 대상에서 제외
-        var allFiles = Directory.GetFiles(_tempPath, "*.*", SearchOption.AllDirectories);
-        var copyTargets = allFiles.Where(f => !f.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)).ToArray();
-
-        var baseFull = Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory)
-            .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-        var currentExeFull = Path.GetFullPath(Process.GetCurrentProcess().MainModule?.FileName ?? "");
-
-        foreach (var file in copyTargets)
+        // === 2단계: Patch 폴더면 사전 버전 체크 ===
+        bool patchNeeded = false;
+        if (zipExtracts.Any(z => z.ZipName.Equals("Patch", StringComparison.OrdinalIgnoreCase)))
         {
-            var relativePath = file.Substring(_tempPath.Length).TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            var destPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, relativePath);
-            var destFull = Path.GetFullPath(destPath);
-
-            // Path traversal 방어 — 설치 폴더 밖으로 빠져나가는 경로 차단
-            if (!destFull.StartsWith(baseFull, StringComparison.OrdinalIgnoreCase))
+            var dbName = RegistryHelper.ReadValue(
+                @"Software\VB and VBA Program Settings\BIZMEKA\Settings", "DBName") ?? "";
+            if (dbName == "bluepot1121" || dbName == "roro1121")
             {
-                Logger.WriteLog("AUTOUPDATE", "MAIN", "Apply", "차단", $"BaseDirectory 외부 경로: {destFull}");
-                continue;
+                lblFileCheck.Text = "Patch 버전 확인 중...";
+                await Task.Delay(50);
+                patchNeeded = await Task.Run(() => FileCheckVcat());
+                Logger.WriteLog("AUTOUPDATE", "MAIN", "PatchCheck", "결과", $"DBName={dbName}, needed={patchNeeded}");
             }
+        }
 
-            // 자기 자신 EXE 보호 — 메인 채널이 OpenUpdater.exe 를 갱신하려 하면 스킵 (셀프업데이트는 별도 흐름)
-            if (string.Equals(destFull, currentExeFull, StringComparison.OrdinalIgnoreCase))
-            {
-                Logger.WriteLog("AUTOUPDATE", "MAIN", "Apply", "자가갱신스킵", destFull);
-                continue;
-            }
+        // === 3단계: 폴더별 정책 적용 ===
+        int totalFiles = zipExtracts.Sum(z => z.Files.Length);
+        pbAll.Maximum = Math.Max(1, totalFiles);
+        pbAll.Value = 0;
+        int processedFiles = 0;
+        int registeredComCount = 0;
 
-            if (Path.GetExtension(destPath).Equals(".exe", StringComparison.OrdinalIgnoreCase))
+        foreach (var (zipName, extractPath, files) in zipExtracts)
+        {
+            lblFileName.Text = $"적용 중: {zipName}";
+            await Task.Delay(30);
+
+            foreach (var file in files)
             {
-                var procName = Path.GetFileNameWithoutExtension(destPath);
-                var currentProcessName = Path.GetFileNameWithoutExtension(currentExeFull);
-                if (!string.Equals(procName, currentProcessName, StringComparison.OrdinalIgnoreCase))
+                if (_isStop) return;
+
+                processedFiles++;
+                pbAll.Value = processedFiles;
+                lblCount.Text = $"{processedFiles}/{totalFiles}";
+
+                // 대상 경로 결정 — 폴더별 정책
+                string destPath;
+                if (zipName.Equals("Etc", StringComparison.OrdinalIgnoreCase) ||
+                    zipName.Equals("Patch", StringComparison.OrdinalIgnoreCase))
                 {
-                    foreach (var p in Process.GetProcessesByName(procName))
+                    // 하위 폴더 구조 유지
+                    var rel = file.Substring(extractPath.Length).TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                    destPath = Path.Combine(baseDir, rel);
+                }
+                else
+                {
+                    // 루트에만 복사 (Compulsion/Default/그 외)
+                    destPath = Path.Combine(baseDir, Path.GetFileName(file));
+                }
+
+                var destFull = Path.GetFullPath(destPath);
+                var destFileName = Path.GetFileName(destPath);
+                var ext = Path.GetExtension(destPath).ToUpperInvariant();
+
+                // Path traversal 가드
+                if (!destFull.StartsWith(baseFull, StringComparison.OrdinalIgnoreCase))
+                {
+                    Logger.WriteLog("AUTOUPDATE", "MAIN", "Apply", "차단", $"BaseDirectory 외부 경로: {destFull}");
+                    continue;
+                }
+
+                // 자기 자신 EXE 보호
+                if (string.Equals(destFull, currentExeFull, StringComparison.OrdinalIgnoreCase))
+                {
+                    Logger.WriteLog("AUTOUPDATE", "MAIN", "Apply", "자가갱신스킵", destFull);
+                    continue;
+                }
+
+                // EXE면 동명 프로세스 종료
+                if (ext == ".EXE")
+                {
+                    await KillProcessIfNeededAsync(destPath, currentExeFull);
+                }
+
+                // 폴더별 정책 결정 — 복사 여부
+                bool shouldCopy;
+                if (zipName.Equals("Compulsion", StringComparison.OrdinalIgnoreCase))
+                {
+                    RemoveReadOnly(destPath);
+                    shouldCopy = true;
+                }
+                else if (zipName.Equals("Patch", StringComparison.OrdinalIgnoreCase))
+                {
+                    shouldCopy = patchNeeded;
+                    if (shouldCopy) RemoveReadOnly(destPath);
+                }
+                else if (zipName.Equals("Default", StringComparison.OrdinalIgnoreCase) ||
+                         zipName.Equals("Etc", StringComparison.OrdinalIgnoreCase))
+                {
+                    shouldCopy = !File.Exists(destPath);
+                }
+                else
+                {
+                    // 알 수 없는 zipName — 안전 기본 = 덮어쓰기
+                    RemoveReadOnly(destPath);
+                    shouldCopy = true;
+                }
+
+                lblFileCheck.Text = shouldCopy
+                    ? $"파일 복사: {destFileName}"
+                    : $"기존 파일 유지: {destFileName}";
+                if (processedFiles % 3 == 0) await Task.Delay(10); // UI 갱신 yield
+
+                if (!shouldCopy)
+                {
+                    Logger.WriteLog("AUTOUPDATE", "MAIN", "Apply", "스킵", $"기존 파일 보존: {destPath}");
+                    continue;
+                }
+
+                try
+                {
+                    var destDir = Path.GetDirectoryName(destPath);
+                    if (!string.IsNullOrEmpty(destDir) && !Directory.Exists(destDir))
+                        Directory.CreateDirectory(destDir);
+
+                    File.Copy(file, destPath, true);
+                    Logger.WriteLog("AUTOUPDATE", "MAIN", "Apply", "복사", destPath);
+
+                    // DLL/OCX 자동 regsvr32 등록
+                    if (ext == ".DLL" || ext == ".OCX")
                     {
-                        try { p.Kill(); } catch { }
+                        lblFileCheck.Text = $"COM 등록: {destFileName}";
+                        await Task.Delay(30);
+                        TryRegsvr32(destPath);
+                        registeredComCount++;
                     }
-                    await Task.Delay(500);
+                }
+                catch (Exception ex)
+                {
+                    Logger.Error("ApplyUpdates.Copy", ex);
                 }
             }
+        }
 
+        // === 4단계: Update.inf (zip 외부 단일 파일) ===
+        var infFiles = Directory.GetFiles(_tempPath, "Update.inf", SearchOption.TopDirectoryOnly);
+        foreach (var inf in infFiles)
+        {
             try
             {
-                if (File.Exists(destPath + "_OLD"))
-                    File.Delete(destPath + "_OLD");
-                if (File.Exists(destPath))
-                    File.Move(destPath, destPath + "_OLD");
-
-                var dir = Path.GetDirectoryName(destPath);
-                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
-                    Directory.CreateDirectory(dir);
-                File.Copy(file, destPath, true);
-
-                Logger.WriteLog("AUTOUPDATE", "MAIN", "Apply", "복사", destPath);
+                lblFileCheck.Text = "Update.inf 적용 중...";
+                await Task.Delay(30);
+                var destInf = Path.Combine(baseDir, "Update.inf");
+                File.Copy(inf, destInf, true);
+                File.Copy(destInf, Path.Combine(_backupPath, "Update.inf"), true);
+                Logger.WriteLog("AUTOUPDATE", "MAIN", "Apply", "Update.inf", destInf);
             }
             catch (Exception ex)
             {
-                Logger.Error("ApplyUpdates.Copy", ex);
+                Logger.Error("ApplyUpdates.UpdateInf", ex);
             }
         }
+
+        lblFileName.Text = "적용 완료";
+        lblFileCheck.Text = registeredComCount > 0
+            ? $"{processedFiles}개 파일 처리 / COM 등록 {registeredComCount}개"
+            : $"{processedFiles}개 파일 처리됨";
+    }
+
+    private static void RemoveReadOnly(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                var attr = File.GetAttributes(path);
+                if ((attr & FileAttributes.ReadOnly) == FileAttributes.ReadOnly)
+                {
+                    File.SetAttributes(path, attr & ~FileAttributes.ReadOnly);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("RemoveReadOnly", ex);
+        }
+    }
+
+    private async Task KillProcessIfNeededAsync(string filePath, string currentExeFull)
+    {
+        var procName = Path.GetFileNameWithoutExtension(filePath);
+        if (string.IsNullOrEmpty(procName)) return;
+        var currentProcName = Path.GetFileNameWithoutExtension(currentExeFull);
+        if (string.Equals(procName, currentProcName, StringComparison.OrdinalIgnoreCase)) return;
+
+        bool killed = false;
+        foreach (var p in Process.GetProcessesByName(procName))
+        {
+            try { p.Kill(); killed = true; } catch { }
+        }
+        if (killed)
+        {
+            Logger.WriteLog("AUTOUPDATE", "MAIN", "Kill", "EXE", procName);
+            await Task.Delay(500);
+        }
+    }
+
+    private static void TryRegsvr32(string filePath)
+    {
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = "Regsvr32.exe",
+                Arguments = $"/s \"{filePath}\"",
+                UseShellExecute = true,
+                Verb = "runas",
+                WorkingDirectory = AppDomain.CurrentDomain.BaseDirectory
+            };
+            Process.Start(psi);
+            Logger.WriteLog("AUTOUPDATE", "MAIN", "Regsvr32", "등록", filePath);
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("Regsvr32", ex);
+        }
+    }
+
+    /// <summary>
+    /// 원본 Program.fileCheckVcat() 포팅 — VCAT/FDIK/Win4POS의 핵심 3개 파일 버전 비교.
+    /// 서버 또는 로컬 버전 미상이거나 서버 버전이 더 높으면 true 반환.
+    /// </summary>
+    private bool FileCheckVcat()
+    {
+        try
+        {
+            var files = new[] { "FDK_Module.dll", "Win4POS.exe", "Win4POSDll.dll" };
+            var baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            foreach (var f in files)
+            {
+                var serverPath = Path.Combine(_tempPath, "Patch", "VCAT", "FDIK", "Win4POS", f);
+                var localPath = Path.Combine(baseDir, "VCAT", "FDIK", "Win4POS", f);
+
+                var serverVer = GetFileVersionSafe(serverPath);
+                var localVer = GetFileVersionSafe(localPath);
+
+                if (serverVer == null || localVer == null)
+                {
+                    Logger.WriteLog("AUTOUPDATE", "MAIN", "FileCheckVcat", "버전없음", f);
+                    return true;
+                }
+                if (PrettyVersion(serverVer) > PrettyVersion(localVer))
+                {
+                    Logger.WriteLog("AUTOUPDATE", "MAIN", "FileCheckVcat", "갱신필요", $"{f} {localVer}→{serverVer}");
+                    return true;
+                }
+            }
+            return false;
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("FileCheckVcat", ex);
+            return false;
+        }
+    }
+
+    private static string? GetFileVersionSafe(string filePath)
+    {
+        try
+        {
+            if (!File.Exists(filePath)) return null;
+            return FileVersionInfo.GetVersionInfo(filePath).FileVersion;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static long PrettyVersion(string ver)
+    {
+        try
+        {
+            var parts = ver.Split('.');
+            return long.Parse(
+                long.Parse(parts[0]).ToString("D4") +
+                long.Parse(parts[1]).ToString("D4") +
+                long.Parse(parts[2]).ToString("D4") +
+                long.Parse(parts[3]).ToString("D4"));
+        }
+        catch { return 0; }
+    }
+
+    /// <summary>
+    /// 원본의 다운로드 시작 직전 일괄 프로세스 종료 단계 포팅.
+    /// BaseDir의 모든 EXE (자기 자신 제외) + 고정 프로세스 4개를 Kill.
+    /// </summary>
+    private async Task PreKillTargetProcessesAsync()
+    {
+        var baseDir = AppDomain.CurrentDomain.BaseDirectory;
+        var currentExeFull = Path.GetFullPath(Process.GetCurrentProcess().MainModule?.FileName ?? "");
+        var currentProcName = Path.GetFileNameWithoutExtension(currentExeFull);
+
+        lblFileName.Text = "실행 중인 프로세스 정리 중...";
+        await Task.Delay(30);
+
+        try
+        {
+            foreach (var exe in Directory.GetFiles(baseDir, "*.exe", SearchOption.TopDirectoryOnly))
+            {
+                var name = Path.GetFileNameWithoutExtension(exe);
+                if (string.IsNullOrEmpty(name)) continue;
+                if (string.Equals(name, currentProcName, StringComparison.OrdinalIgnoreCase)) continue;
+
+                foreach (var p in Process.GetProcessesByName(name))
+                {
+                    try
+                    {
+                        lblFileCheck.Text = $"프로세스 종료: {name}";
+                        p.Kill();
+                    }
+                    catch { }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("PreKill.LocalExe", ex);
+        }
+
+        // 원본 고정 프로세스 (Win4POS 가족 + vMEM/vORDER)
+        foreach (var name in new[] { "Win4POS_Alive", "Win4POS", "vMEM", "vORDER" })
+        {
+            foreach (var p in Process.GetProcessesByName(name))
+            {
+                try
+                {
+                    lblFileCheck.Text = $"프로세스 종료: {name}";
+                    p.Kill();
+                }
+                catch { }
+            }
+        }
+
+        await Task.Delay(500);
+        Logger.WriteLog("AUTOUPDATE", "MAIN", "PreKill", "완료", "사전 프로세스 종료");
     }
 
     private void SetBusy(bool busy)
